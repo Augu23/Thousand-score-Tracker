@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thousand Score Tracker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #e0f7da; /* Light green background */
+            color: #333;
+       
+        }
+        .hidden {
+            display: none;
+        }
+        .player-column {
+            display: inline-block;
+            horiztal-align: top;
+            margin-right: 20px;
+        }
+        .total-score {
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+        .timer {
+            font-size: 1.2em;
+            margin-top: 20px;
+        }
+        .dealer-section {
+            font-size: 1.2em;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Thousand Score Tracker</h1>
+
+<div id="player-count-section">
+    <label for="player-count">Enter the number of players:</label>
+    <input type="number" id="player-count" min="1" required>
+    <button onclick="generatePlayerInputs()">Next</button>
+</div>
+
+<div id="player-names-section" class="hidden">
+    <h2>Enter Player Names</h2>
+    <form id="player-names-form">
+        <div id="player-names-container"></div>
+        <button type="button" onclick="generateScoreInputs()">Next</button>
+    </form>
+</div>
+
+<div id="start-section" class="hidden">
+    <button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="scores-section" class="hidden">
+    <h2>Enter Scores for Each Round</h2>
+    <form id="scores-form">
+        <div id="scores-container"></div>
+        <button type="button" onclick="calculateTotalScores()">Add Scores</button>
+    </form>
+    <p>Round: <span id="score-entries">0</span></p>
+</div>
+
+<div id="results-section" class="hidden">
+    <h2>Total Scores After 5 Rounds</h2>
+    <ul id="results-list"></ul>
+</div>
+
+<div id="ladder-section" class="hidden">
+    <h2>Game Ladder</h2>
+    <ul id="ladder-list"></ul>
+</div>
+
+<div class="timer hidden" id="timer">
+    Total Time spent playing: <span id="time">0</span> seconds
+</div>
+
+<div class="dealer-section hidden" id="dealer-section">
+    Its:  <h1> <span id="current-dealer"> </span> </h1>  turn to deal!!
+</div>
+
+<script>
+    let cumulativeScores = [];
+    let rounds = 0;
+    let scoreEntries = 0;
+    let timerInterval;
+    let startTime;
+    let playerNames = [];
+    let currentDealerIndex = 0;
+
+    function generatePlayerInputs() {
+        const playerCount = document.getElementById('player-count').value;
+        const playerNamesContainer = document.getElementById('player-names-container');
+        playerNamesContainer.innerHTML = '';
+
+        for (let i = 0; i < playerCount; i++) {
+            const playerInput = document.createElement('input');
+            playerInput.type = 'text';
+            playerInput.placeholder = `Player ${i + 1} Name`;
+            playerInput.required = true;
+            playerNamesContainer.appendChild(playerInput);
+            playerNamesContainer.appendChild(document.createElement('br'));
+        }
+
+        document.getElementById('player-count-section').classList.add('hidden');
+        document.getElementById('player-names-section').classList.remove('hidden');
+    }
+
+    function generateScoreInputs() {
+        const playerNamesForm = document.getElementById('player-names-form');
+        playerNames = [...playerNamesForm.querySelectorAll('input')].map(input => input.value);
+        const scoresContainer = document.getElementById('scores-container');
+        scoresContainer.innerHTML = '';
+
+        playerNames.forEach((name, index) => {
+            const playerColumn = document.createElement('div');
+            playerColumn.classList.add('player-column');
+
+            const playerLabel = document.createElement('h3');
+            playerLabel.textContent = name;
+            playerColumn.appendChild(playerLabel);
+
+            const addScoreInput = document.createElement('input');
+            addScoreInput.type = 'number';
+            addScoreInput.placeholder = `Add Score for ${name}`;
+            addScoreInput.dataset.playerIndex = index;
+            playerColumn.appendChild(addScoreInput);
+
+            const subtractScoreInput = document.createElement('input');
+            subtractScoreInput.type = 'number';
+            subtractScoreInput.placeholder = `Subtract Score for ${name}`;
+            subtractScoreInput.dataset.playerIndex = index;
+            playerColumn.appendChild(subtractScoreInput);
+
+            scoresContainer.appendChild(playerColumn);
+        });
+
+        cumulativeScores = new Array(playerNames.length).fill(0);
+
+        document.getElementById('player-names-section').classList.add('hidden');
+        document.getElementById('start-section').classList.remove('hidden');
+    }
+
+    function startGame() {
+        document.getElementById('start-section').classList.add('hidden');
+        document.getElementById('scores-section').classList.remove('hidden');
+        document.getElementById('timer').classList.remove('hidden');
+        document.getElementById('dealer-section').classList.remove('hidden');
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 1000);
+        pickRandomDealer();
+    }
+
+    function updateTimer() {
+        const timeElapsed = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById('time').textContent = timeElapsed;
+    }
+
+    function calculateTotalScores() {
+        rounds++;
+        scoreEntries++;
+        document.getElementById('score-entries').textContent = scoreEntries;
+
+        const scoresForm = document.getElementById('scores-form');
+        const addScores = [...scoresForm.querySelectorAll('input[type="number"][placeholder^="Add Score"]')].map(input => ({
+            index: input.dataset.playerIndex,
+            score: parseInt(input.value) || 0
+        }));
+        const subtractScores = [...scoresForm.querySelectorAll('input[type="number"][placeholder^="Subtract Score"]')].map(input => ({
+            index: input.dataset.playerIndex,
+            score: parseInt(input.value) || 0
+        }));
+
+        addScores.forEach(score => {
+            cumulativeScores[score.index] += score.score;
+        });
+
+        subtractScores.forEach(score => {
+            cumulativeScores[score.index] -= score.score;
+        });
+
+        // Check for bonus points
+        cumulativeScores.forEach((score, index) => {
+            if (score === 555) {
+                cumulativeScores[index] += 100;
+            }
+        });
+
+        if (rounds % 5 === 0) {
+            displayScores();
+            updateLadder();
+        }
+
+        if (cumulativeScores.some(score => score >= 1000)) {
+            endGame();
+        }
+
+        scoresForm.reset();
+        updateDealer();
+    }
+
+    function displayScores() {
+        const resultsList = document.getElementById('results-list');
+        resultsList.innerHTML = '';
+
+        const sortedScores = cumulativeScores.map((score, index) => ({
+            name: playerNames[index],
+            score: score
+        })).sort((a, b) => b.score - a.score);
+
+        sortedScores.forEach(player => {
+            const resultItem = document.createElement('li');
+            resultItem.textContent = `${player.name}: ${player.score} points`;
+            resultsList.appendChild(resultItem);
+        });
+
+        document.getElementById('results-section').classList.remove('hidden');
+        
+        setTimeout(() => {
+            document.getElementById('results-section').classList.add('hidden');
+        }, 5000);
+    }
+
+    function updateLadder() {
+        const ladderList = document.getElementById('ladder-list');
+        ladderList.innerHTML = '';
+
+        const sortedScores = cumulativeScores.map((score, index) => ({
+            name: playerNames[index],
+            score: score
+        })).sort((a, b) => b.score - a.score);
+
+        sortedScores.forEach((player, rank) => {
+            const ladderItem = document.createElement('li');
+            ladderItem.textContent = `${rank + 1}. ${player.name}: ${player.score} points`;
+            ladderList.appendChild(ladderItem);
+        });
+
+        document.getElementById('ladder-section').classList.remove('hidden');
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        const playersReached1000 = cumulativeScores
+            .map((score, index) => score >= 1000 ? `${playerNames[index]} with ${score} points` : null)
+            .filter(player => player !== null)
+            .join(', ');
+        alert(`Game Over! ${playersReached1000} has reached 1000 points.`);
+        displayScores();
+        // Keep the scores visible
+        document.getElementById('results-section').classList.remove('hidden');
+    }
+
+    function pickRandomDealer() {
+        currentDealerIndex = Math.floor(Math.random() * playerNames.length);
+        document.getElementById('current-dealer').textContent = playerNames[currentDealerIndex];
+    }
+
+    function updateDealer() {
+        currentDealerIndex = (currentDealerIndex + 1) % playerNames.length;
+        document.getElementById('current-dealer').textContent = playerNames[currentDealerIndex];
+    }
+</script>
+
+</body>
+</html>
